@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Posts images - อนุญาตให้อ่านได้ทุกคน แต่เขียนได้เฉพาะผู้ที่ login
+    match /posts/{postId}/{allPaths=**} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (สำหรับแสดงรูปใน feed)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้เขียนได้เฉพาะผู้ที่ login แล้ว
+      // ตรวจสอบว่าไฟล์มีขนาดไม่เกิน 10MB และเป็นรูปภาพ
+      allow write: if isAuthenticated() &&
+        request.resource.size < 10 * 1024 * 1024 && // 10MB limit
+        request.resource.contentType.matches('image/.*');
+    }
+    
+    // Restaurant images - อนุญาตให้อ่านได้ทุกคน แต่เขียนได้เฉพาะเจ้าของร้าน
+    match /restaurants/{restaurantId}/{allPaths=**} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (สำหรับแสดงรูปร้าน)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้เขียนได้เฉพาะผู้ที่ login แล้ว
+      // ตรวจสอบว่าไฟล์มีขนาดไม่เกิน 10MB และเป็นรูปภาพ
+      allow write: if isAuthenticated() &&
+        request.resource.size < 10 * 1024 * 1024 && // 10MB limit
+        request.resource.contentType.matches('image/.*');
+    }
+    
+    // Menu images - อนุญาตให้อ่านได้ทุกคน แต่เขียนได้เฉพาะเจ้าของร้าน
+    match /menus/{menuId}/{allPaths=**} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (สำหรับแสดงรูปเมนู)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้เขียนได้เฉพาะผู้ที่ login แล้ว
+      // ตรวจสอบว่าไฟล์มีขนาดไม่เกิน 5MB และเป็นรูปภาพ
+      allow write: if isAuthenticated() &&
+        request.resource.size < 5 * 1024 * 1024 && // 5MB limit
+        request.resource.contentType.matches('image/.*');
+    }
+    
+    // User profile images - อนุญาตให้อ่านได้ทุกคน แต่เขียนได้เฉพาะเจ้าของ
+    match /users/{userId}/{allPaths=**} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (สำหรับแสดงรูปโปรไฟล์)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้เขียนได้เฉพาะเจ้าของ
+      // ตรวจสอบว่าไฟล์มีขนาดไม่เกิน 5MB และเป็นรูปภาพ
+      allow write: if isOwner(userId) &&
+        request.resource.size < 5 * 1024 * 1024 && // 5MB limit
+        request.resource.contentType.matches('image/.*');
+    }
+    
+    // Default: deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

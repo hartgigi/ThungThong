@@ -1,0 +1,159 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Users collection - ยังคงต้อง login
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+    
+    // Restaurants collection - อนุญาตให้อ่านได้โดยไม่ต้อง login (สำหรับ guest)
+    match /restaurants/{restaurantId} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (รวมถึง guest ที่ไม่ได้ login)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้สร้างได้เฉพาะผู้ใช้ที่ login แล้ว
+      allow create: if isAuthenticated();
+      
+      // ✅ อนุญาตให้แก้ไข/ลบได้เฉพาะเจ้าของร้าน
+      allow update, delete: if isAuthenticated() && 
+        resource.data.ownerId == request.auth.uid;
+      
+      // Printers subcollection - อนุญาตให้เจ้าของร้านจัดการเครื่องพิมพ์ได้
+      match /printers/{printerId} {
+        // ✅ อนุญาตให้อ่านได้เฉพาะผู้ใช้ที่ login แล้ว
+        allow read: if isAuthenticated();
+        
+        // ✅ อนุญาตให้สร้าง/แก้ไข/ลบได้เฉพาะเจ้าของร้าน
+        allow create, update, delete: if isAuthenticated() && 
+          get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.ownerId == request.auth.uid;
+      }
+    }
+    
+    // Tables collection - อนุญาตให้อ่านได้โดยไม่ต้อง login (สำหรับ guest)
+    match /tables/{tableId} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (รวมถึง guest ที่ไม่ได้ login)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้สร้าง/แก้ไข/ลบได้เฉพาะเจ้าของร้าน
+      allow create, update, delete: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+    }
+    
+    // Menus collection - อนุญาตให้อ่านได้โดยไม่ต้อง login (สำหรับ guest)
+    match /menus/{menuId} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (รวมถึง guest ที่ไม่ได้ login)
+      allow read: if true;
+      
+      // ✅ อนุญาตให้สร้างได้เฉพาะเจ้าของร้าน (ใช้ request.resource เพราะยังไม่มี document)
+      allow create: if isAuthenticated() && 
+        request.resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)).data.ownerId == request.auth.uid;
+      
+      // ✅ อนุญาตให้แก้ไข/ลบได้เฉพาะเจ้าของร้าน (ใช้ resource เพราะ document มีอยู่แล้ว)
+      allow update, delete: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+    }
+    
+    // Orders collection - อนุญาตให้ guest สร้างและอ่านได้
+    match /orders/{orderId} {
+      // ✅ อนุญาตให้ทุกคนอ่านได้ (รวมถึง guest ที่ไม่ได้ login)
+      // Guest สามารถดูสถานะออเดอร์ของตัวเองได้ผ่าน orderId
+      allow read: if true;
+      
+      // ✅ อนุญาตให้สร้าง order ได้โดยไม่ต้อง login (สำหรับ guest)
+      // แต่ต้องมี tableId และ restaurantId
+      allow create: if request.resource.data.keys().hasAll(['tableId', 'restaurantId', 'tableNumber', 'items', 'totalPrice', 'numberOfPeople', 'orderType', 'status', 'createdAt']) &&
+        request.resource.data.tableId is string &&
+        request.resource.data.restaurantId is string;
+      
+      // ✅ อนุญาตให้แก้ไขได้เฉพาะเจ้าของร้าน (เปลี่ยนสถานะออเดอร์)
+      allow update: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+      
+      // ✅ อนุญาตให้ลบได้เฉพาะเจ้าของร้าน (สำหรับลบออเดอร์เก่า)
+      allow delete: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+    }
+    
+    // Posts collection - อนุญาตให้ like, comment, share ได้
+    match /posts/{postId} {
+      // ✅ อนุญาตให้อ่านได้เฉพาะผู้ใช้ที่ login แล้ว
+      allow read: if isAuthenticated();
+      
+      // ✅ อนุญาตให้สร้างได้เฉพาะผู้ใช้ที่ login แล้ว
+      allow create: if isAuthenticated();
+      
+      // ✅ อนุญาตให้แก้ไขได้ 2 กรณี:
+      // 1. เจ้าของโพสต์สามารถแก้ไขทุกอย่างได้
+      // 2. ทุกคนที่ login แล้วสามารถแก้ไข likes, shares, comments arrays ได้ (สำหรับ like/unlike, share/unshare, comment)
+      allow update: if isAuthenticated() && (
+        // เจ้าของโพสต์สามารถแก้ไขทุกอย่างได้
+        resource.data.userId == request.auth.uid ||
+        // ทุกคนสามารถแก้ไข likes, shares, comments arrays ได้
+        // ตรวจสอบว่าไม่แก้ไข fields อื่นๆ (userId, restaurantId, content, imageUrls, province, createdAt)
+        (request.resource.data.userId == resource.data.userId &&
+         request.resource.data.restaurantId == resource.data.restaurantId &&
+         request.resource.data.content == resource.data.content &&
+         request.resource.data.imageUrls == resource.data.imageUrls &&
+         request.resource.data.province == resource.data.province &&
+         request.resource.data.createdAt == resource.data.createdAt &&
+         request.resource.data.likes is list &&
+         request.resource.data.shares is list &&
+         request.resource.data.comments is list)
+      );
+      
+      // ✅ อนุญาตให้ลบได้เฉพาะเจ้าของโพสต์
+      allow delete: if isAuthenticated() && 
+        resource.data.userId == request.auth.uid;
+    }
+    
+    // Shared posts - ยังคงต้อง login
+    match /shared_posts/{postId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+    
+    // Feed notifications - ยังคงต้อง login
+    match /feed_notifications/{notificationId} {
+      allow read: if isAuthenticated() && 
+        resource.data.userId == request.auth.uid;
+      allow create, update, delete: if isAuthenticated();
+    }
+    
+    // Stocks collection - อนุญาตให้เจ้าของร้านจัดการสต๊อกได้
+    match /stocks/{stockId} {
+      // ✅ อนุญาตให้อ่านได้เฉพาะเจ้าของร้าน
+      // สำหรับ query: Firestore จะตรวจสอบ permissions ของแต่ละ document ที่ match query
+      // สำหรับ get: ตรวจสอบจาก resource.data.restaurantId
+      allow read: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+      
+      // ✅ อนุญาตให้สร้างได้เฉพาะเจ้าของร้าน (ใช้ request.resource เพราะยังไม่มี document)
+      allow create: if isAuthenticated() && 
+        request.resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)).data.ownerId == request.auth.uid;
+      
+      // ✅ อนุญาตให้แก้ไข/ลบได้เฉพาะเจ้าของร้าน (ใช้ resource เพราะ document มีอยู่แล้ว)
+      allow update, delete: if isAuthenticated() && 
+        resource.data.restaurantId != null &&
+        get(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)).data.ownerId == request.auth.uid;
+    }
+  }
+}
+

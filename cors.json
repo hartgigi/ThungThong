@@ -1,0 +1,9 @@
+[
+  {
+    "origin": ["https://newapp-72003.web.app"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type"],
+    "maxAgeSeconds": 3600
+  }
+]
+

@@ -1,0 +1,106 @@
+{
+  "project_info": {
+    "project_number": "899953020880",
+    "project_id": "newapp-72003",
+    "storage_bucket": "newapp-72003.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:899953020880:android:1651dec6031913a2b773d5",
+        "android_client_info": {
+          "package_name": "com.example.my_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "899953020880-a5hjv89j7a55r80tc96n2r4o4r2rj4s0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.my_app",
+            "certificate_hash": "bc3cefae8ed9aff7392b11e66a6c327903b1099f"
+          }
+        },
+        {
+          "client_id": "899953020880-ea2uof7p15vr7fgadma77477hcbsmb12.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwhBXswdTby2osvGwns4FQVwueG-irGoY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "899953020880-ea2uof7p15vr7fgadma77477hcbsmb12.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "899953020880-h4jkqjr37pgnf6r1irr49sucjkh2uf6u.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myApp"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:899953020880:android:c87b97b734b4b974b773d5",
+        "android_client_info": {
+          "package_name": "com.hartstudio.thungthong"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "899953020880-0fesefor7npgevbl6qu6cuqggmsju98j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hartstudio.thungthong",
+            "certificate_hash": "cf73bc4dfff1fc848706faa9709ed1d46cfb4ff2"
+          }
+        },
+        {
+          "client_id": "899953020880-9mfsi5237pn581rovk1dtgtf3ra5j04k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hartstudio.thungthong",
+            "certificate_hash": "bc3cefae8ed9aff7392b11e66a6c327903b1099f"
+          }
+        },
+        {
+          "client_id": "899953020880-ea2uof7p15vr7fgadma77477hcbsmb12.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwhBXswdTby2osvGwns4FQVwueG-irGoY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "899953020880-ea2uof7p15vr7fgadma77477hcbsmb12.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "899953020880-h4jkqjr37pgnf6r1irr49sucjkh2uf6u.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.myApp"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

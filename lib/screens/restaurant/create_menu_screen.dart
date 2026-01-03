@@ -1,0 +1,484 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
+import '../../providers/auth_provider.dart';
+import '../../services/database_service.dart';
+import '../../models/menu_model.dart';
+import '../../theme/apple_theme.dart';
+import '../../widgets/blur_app_bar.dart';
+import '../../widgets/apple_card.dart';
+
+class CreateMenuScreen extends StatefulWidget {
+  const CreateMenuScreen({super.key});
+
+  @override
+  State<CreateMenuScreen> createState() => _CreateMenuScreenState();
+}
+
+class _CreateMenuScreenState extends State<CreateMenuScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _categoryController = TextEditingController();
+  File? _imageFile;
+  bool _isLoading = false;
+  bool _isAvailable = true;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+    _priceController.dispose();
+    _categoryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      setState(() {
+        _imageFile = File(pickedFile.path);
+      });
+    }
+  }
+
+  Future<void> _createMenu() async {
+    if (_formKey.currentState!.validate()) {
+      setState(() {
+        _isLoading = true;
+      });
+
+      try {
+        final authProvider = Provider.of<AuthProvider>(context, listen: false);
+        final user = authProvider.user;
+
+        if (user?.restaurantId == null) {
+          throw Exception('กรุณาตั้งค่าร้านก่อน');
+        }
+
+        final menu = MenuModel(
+          id: '',
+          restaurantId: user!.restaurantId!,
+          name: _nameController.text.trim(),
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+          price: double.parse(_priceController.text.trim()),
+          imageUrl: null,
+          category: _categoryController.text.trim().isEmpty
+              ? null
+              : _categoryController.text.trim(),
+          isAvailable: _isAvailable,
+          createdAt: DateTime.now(),
+        );
+
+        final documentId = await DatabaseService().createMenu(menu);
+
+        String? imageUrl;
+        if (_imageFile != null) {
+          try {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Row(
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Text('กำลังอัปโหลดรูปภาพ...'),
+                    ],
+                  ),
+                  duration: Duration(seconds: 30),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                  ),
+                ),
+              );
+            }
+            imageUrl = await DatabaseService().uploadMenuImage(
+              _imageFile!,
+              documentId,
+            );
+            if (mounted) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            }
+
+            final updatedMenu = MenuModel(
+              id: documentId,
+              restaurantId: menu.restaurantId,
+              name: menu.name,
+              description: menu.description,
+              price: menu.price,
+              imageUrl: imageUrl,
+              category: menu.category,
+              isAvailable: menu.isAvailable,
+              createdAt: menu.createdAt,
+            );
+            await DatabaseService().updateMenu(updatedMenu);
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'อัปโหลดรูปภาพไม่สำเร็จ: ${e.toString().replaceAll('Exception: ', '')}',
+                  ),
+                  duration: const Duration(seconds: 5),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                  ),
+                ),
+              );
+            }
+          }
+        }
+
+        if (mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('เพิ่มเมนูสำเร็จ'),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+              ),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(e.toString().replaceAll('Exception: ', '')),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+              ),
+            ),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppleTheme.instagramBackground,
+      appBar: BlurAppBar(title: 'เพิ่มเมนูใหม่'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppleTheme.spacingM),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Image Picker
+              AppleCard(
+                padding: EdgeInsets.zero,
+                child: GestureDetector(
+                  onTap: _pickImage,
+                  child: Container(
+                    height: 200,
+                    decoration: BoxDecoration(
+                      color: AppleTheme.tertiarySystemBackground,
+                      borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    ),
+                    child: _imageFile != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppleTheme.radiusM,
+                            ),
+                            child: Image.file(_imageFile!, fit: BoxFit.cover),
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate_rounded,
+                                size: 64,
+                                color: AppleTheme.tertiaryLabel,
+                              ),
+                              const SizedBox(height: AppleTheme.spacingS),
+                              Text(
+                                'คลิกเพื่อเลือกรูปภาพ',
+                                style: AppleTheme.body.copyWith(
+                                  color: AppleTheme.secondaryLabel,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppleTheme.spacingL),
+              // Menu Name
+              TextFormField(
+                controller: _nameController,
+                style: AppleTheme.body.copyWith(color: AppleTheme.label),
+                decoration: InputDecoration(
+                  labelText: 'ชื่อเมนู *',
+                  labelStyle: AppleTheme.subheadline.copyWith(
+                    color: AppleTheme.secondaryLabel,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.restaurant_rounded,
+                    color: AppleTheme.posAccent,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppleTheme.spacingM,
+                    vertical: AppleTheme.spacingM,
+                  ),
+                  filled: true,
+                  fillColor: AppleTheme.instagramWhite,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'กรุณากรอกชื่อเมนู';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppleTheme.spacingL),
+              // Description
+              TextFormField(
+                controller: _descriptionController,
+                maxLines: 3,
+                style: AppleTheme.body.copyWith(color: AppleTheme.label),
+                decoration: InputDecoration(
+                  labelText: 'รายละเอียด',
+                  labelStyle: AppleTheme.subheadline.copyWith(
+                    color: AppleTheme.secondaryLabel,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.description_rounded,
+                    color: AppleTheme.posAccent,
+                  ),
+                  contentPadding: const EdgeInsets.all(AppleTheme.spacingM),
+                  filled: true,
+                  fillColor: AppleTheme.instagramWhite,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppleTheme.spacingL),
+              // Price
+              TextFormField(
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                style: AppleTheme.body.copyWith(color: AppleTheme.label),
+                decoration: InputDecoration(
+                  labelText: 'ราคา (บาท) *',
+                  labelStyle: AppleTheme.subheadline.copyWith(
+                    color: AppleTheme.secondaryLabel,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.attach_money_rounded,
+                    color: AppleTheme.posAccent,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppleTheme.spacingM,
+                    vertical: AppleTheme.spacingM,
+                  ),
+                  filled: true,
+                  fillColor: AppleTheme.instagramWhite,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'กรุณากรอกราคา';
+                  }
+                  if (double.tryParse(value) == null) {
+                    return 'กรุณากรอกตัวเลข';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppleTheme.spacingL),
+              // Category
+              TextFormField(
+                controller: _categoryController,
+                style: AppleTheme.body.copyWith(color: AppleTheme.label),
+                decoration: InputDecoration(
+                  labelText: 'หมวดหมู่',
+                  labelStyle: AppleTheme.subheadline.copyWith(
+                    color: AppleTheme.secondaryLabel,
+                  ),
+                  hintText: 'เช่น อาหารจานเดียว, เครื่องดื่ม, ของหวาน',
+                  hintStyle: AppleTheme.subheadline.copyWith(
+                    color: AppleTheme.tertiaryLabel,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.category_rounded,
+                    color: AppleTheme.posAccent,
+                  ),
+                  helperText: 'ลูกค้าจะสามารถกรองเมนูตามหมวดหมู่นี้ได้',
+                  helperStyle: AppleTheme.caption1.copyWith(
+                    color: AppleTheme.tertiaryLabel,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppleTheme.spacingM,
+                    vertical: AppleTheme.spacingM,
+                  ),
+                  filled: true,
+                  fillColor: AppleTheme.instagramWhite,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccentLight.withOpacity(0.5),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                    borderSide: BorderSide(
+                      color: AppleTheme.posAccent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppleTheme.spacingL),
+              // Availability Switch
+              AppleCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppleTheme.spacingM,
+                  vertical: AppleTheme.spacingS,
+                ),
+                child: SwitchListTile(
+                  title: Text(
+                    'พร้อมจำหน่าย',
+                    style: AppleTheme.headline.copyWith(
+                      color: AppleTheme.label,
+                    ),
+                  ),
+                  value: _isAvailable,
+                  activeColor: AppleTheme.posAccent,
+                  onChanged: (value) {
+                    setState(() {
+                      _isAvailable = value;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: AppleTheme.spacingXL),
+              // Submit Button
+              ElevatedButton(
+                onPressed: _isLoading ? null : _createMenu,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppleTheme.posAccent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppleTheme.spacingM,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppleTheme.radiusM),
+                  ),
+                  elevation: 0,
+                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                        ),
+                      )
+                    : Text(
+                        'เพิ่มเมนู',
+                        style: AppleTheme.headline.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+              const SizedBox(height: AppleTheme.spacingM),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
